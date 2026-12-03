@@ -106,7 +106,6 @@ def _style_axes(ax) -> None:
         ax.spines[side].set_visible(False)
     ax.spines["bottom"].set_color(GRID)
     ax.tick_params(colors=MUTED, labelsize=8, length=0)
-    ax.title.set_color(TEXT)
 
 
 def build_dashboard_figure(db: Database, day: date, figure: Optional[Figure] = None) -> Figure:
@@ -130,7 +129,7 @@ def build_dashboard_figure(db: Database, day: date, figure: Optional[Figure] = N
     # 1) Timeline de 24 h del día seleccionado ---------------------------
     ax_day = fig.add_subplot(grid[0])
     day_start, _ = day_bounds(day)
-    _draw_row(ax_day, db.day_intervals(day, at), day_start, 0, 0.8, label_min_h=0.9)
+    _draw_row(ax_day, db.day_intervals(day, at), day_start, 0, 0.8, label_min_h=1.3)
     if day == at.date():
         ax_day.axvline(_hours(at, day_start), color=TEXT, linewidth=1, linestyle=":")
     ax_day.set_xlim(0, 24)
@@ -139,7 +138,7 @@ def build_dashboard_figure(db: Database, day: date, figure: Optional[Figure] = N
     ax_day.set_xticks(range(0, 25, 2), [f"{h:02d}:00" for h in range(0, 25, 2)])
     ax_day.grid(axis="x", color=GRID, linewidth=0.5)
     ax_day.set_axisbelow(True)
-    ax_day.set_title(f"Línea de tiempo · {day.strftime('%d/%m/%Y')}", loc="left", fontsize=11)
+    ax_day.set_title(f"Línea de tiempo · {day.strftime('%d/%m/%Y')}", loc="left", fontsize=11, color=TEXT)
     _style_axes(ax_day)
 
     # 2) Timeline semanal (una fila por día) ------------------------------
@@ -155,7 +154,7 @@ def build_dashboard_figure(db: Database, day: date, figure: Optional[Figure] = N
     ax_week.set_xticks(range(0, 25, 3), [f"{h:02d}h" for h in range(0, 25, 3)])
     ax_week.grid(axis="x", color=GRID, linewidth=0.5)
     ax_week.set_axisbelow(True)
-    ax_week.set_title("Últimos 7 días", loc="left", fontsize=11)
+    ax_week.set_title("Últimos 7 días", loc="left", fontsize=11, color=TEXT)
     _style_axes(ax_week)
 
     # 3) Horas netas por día vs. meta ------------------------------------
@@ -169,8 +168,6 @@ def build_dashboard_figure(db: Database, day: date, figure: Optional[Figure] = N
     goals = [k.goal_seconds / 3600 for k in kpis]
     ax_net.step([i - 0.5 for i in x] + [len(days) - 0.5], goals + [goals[-1]], where="post",
                 color=TEXT, linewidth=1.2, linestyle="--")
-    ax_net.text(len(days) - 0.5, goals[-1], f"Meta {goals[-1]:.1f} h ", color=MUTED,
-                fontsize=8, va="bottom", ha="right")
     for i, k in enumerate(kpis):
         total = k.net_seconds / 3600
         if total > 0:
@@ -180,7 +177,8 @@ def build_dashboard_figure(db: Database, day: date, figure: Optional[Figure] = N
     ax_net.set_ylabel("horas", color=MUTED, fontsize=8)
     ax_net.grid(axis="y", color=GRID, linewidth=0.5)
     ax_net.set_axisbelow(True)
-    ax_net.set_title("Horas netas por día (Estudio/Dev + Tesis)", loc="left", fontsize=11)
+    ax_net.set_title(f"Horas netas por día (Estudio/Dev + Tesis) · - - meta {goals[-1]:g} h",
+                     loc="left", fontsize=11, color=TEXT)
     _style_axes(ax_net)
 
     handles = [Patch(facecolor=s.color, label=f"{s.label} · {CATEGORY_LABELS[s.category]}") for s in STATES]

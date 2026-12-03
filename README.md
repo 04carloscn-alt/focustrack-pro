@@ -9,6 +9,16 @@ Registrador de estados de escritorio, inspirado en los paneles de agente de un *
 - **Exportación CSV** lista para Pandas, Power BI o Tableau.
 - **Monitor de ventana activa** (opcional, Fase 2) que clasifica la ventana en primer plano como productiva o de distracción.
 
+<p align="center">
+  <img src="docs/widget_expanded.png" alt="Widget en modo expandido con la botonera de estados" height="440">
+  &nbsp;&nbsp;
+  <img src="docs/widget_compact.png" alt="Widget en modo compacto: estado actual, cronómetro y progreso de la meta" width="270">
+</p>
+
+![Dashboard: línea de tiempo del día, vista de 7 días y horas netas por día frente a la meta](docs/dashboard.png)
+
+<sub>Capturas generadas con datos de ejemplo.</sub>
+
 ## Instalación
 
 ```bash
