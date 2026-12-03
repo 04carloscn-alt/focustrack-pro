@@ -12,7 +12,19 @@ from datetime import date, datetime, timedelta
 from tkinter import filedialog, messagebox
 from typing import Callable, Optional
 
-import customtkinter as ctk
+try:
+    import customtkinter as ctk
+except ImportError:  # Python sin las dependencias (p. ej. doble clic con el Python del sistema)
+    _root = tk.Tk()
+    _root.withdraw()
+    messagebox.showerror(
+        "FocusTrack Pro",
+        "Faltan las dependencias (customtkinter, matplotlib) en este Python:\n"
+        f"{sys.executable}\n\n"
+        "Abre la app con FocusTrack.bat (Windows) o focustrack.sh (Linux),\n"
+        "o instala las dependencias con:  pip install -r requirements.txt",
+    )
+    raise SystemExit(1)
 
 import roadmap as roadmap_mod
 from activity_monitor import DISTRACTION, PRODUCTIVE, ActivityMonitor

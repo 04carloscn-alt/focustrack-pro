@@ -54,6 +54,12 @@ Para usar otra ruta, define `FOCUSTRACK_ROADMAP=/ruta/a/mi_roadmap.md`.
 
 ## Instalación
 
+**La forma rápida:** ejecuta **`FocusTrack.bat`** (Windows) o **`./focustrack.sh`** (Linux/macOS). La primera vez crean el entorno virtual e instalan las dependencias; después solo abren el widget, sin consola.
+
+> ⚠️ No abras `main.py` con doble clic ni con el Python del sistema: las dependencias viven en `.venv`. Si lo haces, la app muestra un aviso con estas mismas instrucciones.
+
+Si prefieres hacerlo a mano:
+
 ```bash
 git clone <tu-repo> focustrack-pro && cd focustrack-pro
 python -m venv .venv
