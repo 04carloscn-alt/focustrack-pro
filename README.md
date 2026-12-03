@@ -7,6 +7,7 @@ Registrador de estados de escritorio, inspirado en los paneles de agente de un *
 - **Correcciones manuales**: "olvidé cambiar a Comida hace 20 min", insertar bloques pasados, editar y borrar. Los solapamientos se recortan solos.
 - **Dashboard** con línea de tiempo de 24 h, vista de 7 días, horas netas frente a la meta y KPIs (eficiencia, Deep Work).
 - **Exportación CSV** lista para Pandas, Power BI o Tableau.
+- **Roadmap de objetivos** en Markdown: checklist semanal con metas, ritmo y tiempo invertido por tarea.
 - **Monitor de ventana activa** (opcional, Fase 2) que clasifica la ventana en primer plano como productiva o de distracción.
 
 <p align="center">
@@ -18,6 +19,38 @@ Registrador de estados de escritorio, inspirado en los paneles de agente de un *
 ![Dashboard: línea de tiempo del día, vista de 7 días y horas netas por día frente a la meta](docs/dashboard.png)
 
 <sub>Capturas generadas con datos de ejemplo.</sub>
+
+## Roadmap de objetivos
+
+FocusTrack Pro mide **cuánto** tiempo inviertes. El roadmap añade **en qué**: un checklist de objetivos por semana, conectado al registro de tiempo.
+
+![Roadmap: semanas con fechas, meta, ritmo y checklist con cronómetro por tarea](docs/roadmap.png)
+
+- **Tu roadmap es un archivo Markdown** (`roadmap.md`). Lo puedes editar en cualquier editor y GitHub lo muestra como checklist. La primera vez que pulsas **Roadmap**, la app copia la plantilla [`roadmap.example.md`](roadmap.example.md); edítala con tus propios objetivos. `roadmap.md` está en `.gitignore`, así que tu plan personal no se publica.
+- **Marcar una casilla** en la app reescribe solo ese `[ ]` → `[x]` en el archivo. Si editas el archivo por fuera, la ventana se recarga sola.
+- **▶ en una tarea** arranca el cronómetro con esa tarea como nota (`Roadmap · <tarea>`). La ventana muestra después las horas invertidas por tarea y por semana. Las tareas con `#tesis` se cronometran como *Tesis*.
+- **Metas por semana**: `Meta: 5 h/día` en una semana fija la meta diaria del widget para esos días. Un periodo marcado como `Descanso` tiene meta 0: el widget muestra "descanso" en vez de una barra sin completar.
+- **Ritmo**: la semana actual indica si vas *al día* o *atrasado*, comparando las tareas hechas con los días transcurridos.
+- **En el widget**: debajo de la barra de progreso aparece la semana actual y la siguiente tarea pendiente. Un clic abre el roadmap.
+
+Formato mínimo:
+
+```markdown
+# Mi roadmap
+
+## Fase 1: Fundamentos
+
+### Semana 1: SQL
+> Fechas: 2027-01-04 → 2027-01-10 · Meta: 4 h/día
+
+- [ ] JOINs y GROUP BY
+- [ ] Capítulo 2 #tesis
+
+### Vacaciones
+> Fechas: 2027-01-11 → 2027-01-17 · Descanso
+```
+
+Para usar otra ruta, define `FOCUSTRACK_ROADMAP=/ruta/a/mi_roadmap.md`.
 
 ## Instalación
 
@@ -74,6 +107,9 @@ states.py            Catálogo de estados, categorías y colores (fuente única 
 database.py          SQLite: CRUD, no-superposición, recuperación ante fallos y KPIs
 analytics.py         Gráficas Matplotlib, exportación CSV y CLI
 activity_monitor.py  Hilo daemon opcional de ventana activa (Fase 2)
+roadmap.py           Parser/escritor del roadmap en Markdown y sincronización de metas
+roadmap_ui.py        Ventana del checklist del roadmap
+roadmap.example.md   Plantilla editable del roadmap
 tests/               Pruebas unitarias de la capa de datos
 ```
 

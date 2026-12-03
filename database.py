@@ -539,7 +539,41 @@ class Database:
                 (day.strftime(DATE_FORMAT), int(seconds)),
             )
 
+    def delete_goals_between(self, start: date, end: date) -> None:
+        """Borra las metas definidas en ``[start, end]`` (usado por el roadmap)."""
+        with self._lock, self._tx():
+            self._conn.execute(
+                "DELETE FROM daily_goals WHERE date BETWEEN ? AND ?",
+                (start.strftime(DATE_FORMAT), end.strftime(DATE_FORMAT)),
+            )
+
     # --------------------------------------------------------------- métricas
+    def seconds_by_note(self, prefix: str, at: Optional[datetime] = None) -> dict[str, int]:
+        """Segundos totales por nota, para notas que empiezan por ``prefix``.
+
+        El bloque activo cuenta hasta ``at`` (por defecto, ahora).
+        """
+        at = at or now()
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT notes, start_time, end_time, duration_seconds FROM state_logs"
+                " WHERE notes LIKE ? ESCAPE '\\'",
+                (prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%",),
+            ).fetchall()
+        totals: dict[str, int] = {}
+        for row in rows:
+            seconds = row["duration_seconds"]
+            if seconds is None:
+                seconds = int((at - from_ts(row["start_time"])).total_seconds())  # type: ignore[operator]
+            totals[row["notes"]] = totals.get(row["notes"], 0) + max(0, seconds)
+        return totals
+
+    def net_seconds_between(self, first: date, last: date, at: Optional[datetime] = None) -> int:
+        """Segundos netos acumulados entre ``first`` y ``last`` (inclusive)."""
+        start, _ = day_bounds(first)
+        _, end = day_bounds(last)
+        return sum(i.seconds for i in self.intervals_between(start, end, at) if i.state_code in NET_WORK_CODES)
+
     def intervals_between(
         self, start: datetime, end: datetime, at: Optional[datetime] = None
     ) -> list[Interval]:

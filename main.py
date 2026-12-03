@@ -14,6 +14,7 @@ from typing import Callable, Optional
 
 import customtkinter as ctk
 
+import roadmap as roadmap_mod
 from activity_monitor import DISTRACTION, PRODUCTIVE, ActivityMonitor
 from database import Database, Gap, LogEntry, day_bounds, now
 from states import (CATEGORY_LABELS, NET_WORK_CODES, OFFLINE_COLOR, STATES, State,
@@ -432,6 +433,9 @@ class FocusTrackApp(ctk.CTk):
         self._dashboard: Optional[DashboardWindow] = None
         self._logs: Optional[LogsWindow] = None
         self._anchor: tuple[int, int] = (0, 0)
+        self._roadmap_win: Optional[ctk.CTkToplevel] = None
+        self._roadmap_mtime = -1.0
+        self._roadmap: Optional[roadmap_mod.Roadmap] = None
 
         self.title(APP_TITLE)
         self.resizable(False, False)
@@ -478,7 +482,11 @@ class FocusTrackApp(ctk.CTk):
         self.goal_label = ctk.CTkLabel(net_row, text="", text_color=MUTED_TEXT)
         self.goal_label.pack(side="right")
         self.progress = ctk.CTkProgressBar(body, height=10, progress_color=get_state("STUDY_DEV").color)
-        self.progress.pack(fill="x", pady=(4, 6))
+        self.progress.pack(fill="x", pady=(4, 2))
+        self.roadmap_label = ctk.CTkLabel(body, text="", text_color=MUTED_TEXT, anchor="w", justify="left",
+                                          font=ctk.CTkFont(size=11), cursor="hand2", wraplength=270)
+        self.roadmap_label.pack(fill="x", pady=(0, 4))
+        self.roadmap_label.bind("<Button-1>", lambda _e: self.open_roadmap())
 
         # --- sección expandida -------------------------------------------
         self.expanded_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -506,8 +514,9 @@ class FocusTrackApp(ctk.CTk):
         self.note_entry.grid(row=row, column=0, columnspan=2, sticky="ew", pady=(8, 4))
         row += 1
         tools = [("Corregir…", lambda: RetroSwitchDialog(self)), ("Registros", self.open_logs),
-                 ("Dashboard", self.open_dashboard), ("Meta…", self.ask_goal),
-                 ("Exportar CSV", self.export_csv), ("Detener", self.go_offline)]
+                 ("Dashboard", self.open_dashboard), ("Roadmap", self.open_roadmap),
+                 ("Meta…", self.ask_goal), ("Exportar CSV", self.export_csv),
+                 ("Detener", self.go_offline)]
         for i, (text, command) in enumerate(tools):
             ctk.CTkButton(self.expanded_frame, text=text, height=26, fg_color="#3A3A3A",
                           hover_color="#4A4A4A", command=command
@@ -605,6 +614,45 @@ class FocusTrackApp(ctk.CTk):
             self._dashboard.reload()
             bring_to_front(self._dashboard)
 
+    def open_roadmap(self) -> None:
+        """Abre (o trae al frente) el checklist del roadmap."""
+        if self._roadmap_win is None or not self._roadmap_win.winfo_exists():
+            from roadmap_ui import RoadmapWindow
+
+            self._roadmap_win = RoadmapWindow(self)
+        else:
+            bring_to_front(self._roadmap_win)
+
+    def _refresh_roadmap(self) -> None:
+        """Relee ``roadmap.md`` si cambió, sincroniza metas y actualiza la línea del widget."""
+        path = roadmap_mod.default_roadmap_path()
+        mtime = path.stat().st_mtime if path.exists() else 0.0
+        if mtime != self._roadmap_mtime:
+            self._roadmap_mtime = mtime
+            try:
+                self._roadmap = roadmap_mod.load_roadmap(path)
+            except (OSError, ValueError):
+                self._roadmap = None
+            if self._roadmap is not None:
+                roadmap_mod.sync_goals(self._roadmap, self.db)
+        week = self._roadmap.week_for(self._today) if self._roadmap else None
+        if week is None:
+            text = "Roadmap: abre 'Roadmap' para definir tus objetivos" if self._roadmap is None else ""
+        elif week.is_rest:
+            text = f"🎄 {week.title} · sin meta, descansa"
+        else:
+            pending = next((t.title for t in week.tasks if not t.done), None)
+            short_title = week.title.split(":", 1)[0]
+            text = f"{short_title} · {week.done_count}/{len(week.tasks)} tareas ✓"
+            if pending:
+                text += f"\n→ {pending if len(pending) <= 42 else pending[:41] + '…'}"
+        if text:
+            self.roadmap_label.configure(text=text)
+            if not self.roadmap_label.winfo_manager():
+                self.roadmap_label.pack(fill="x", pady=(0, 4))
+        elif self.roadmap_label.winfo_manager():
+            self.roadmap_label.pack_forget()
+
     def _toggle_monitor(self) -> None:
         if self.monitor_switch.get():
             self.monitor.start()
@@ -627,6 +675,7 @@ class FocusTrackApp(ctk.CTk):
         self._today = date.today()
         self._net_cache_at = now()
         self._net_cache = self.db.net_seconds(self._today, self._net_cache_at)
+        self._refresh_roadmap()
         self._goal_seconds = self.db.get_goal(self._today)
         state: Optional[State] = get_state(self.active.state_code) if self.active else None
         color = state.color if state else OFFLINE_COLOR
@@ -653,13 +702,17 @@ class FocusTrackApp(ctk.CTk):
             net += (current - self._net_cache_at).total_seconds()
         self._set_text(self.session_label, "session", format_hms(session))
         self._set_text(self.net_label, "net", format_hms(net))
-        ratio = min(1.0, net / self._goal_seconds) if self._goal_seconds else 1.0
+        ratio = min(1.0, net / self._goal_seconds) if self._goal_seconds else 0.0
         key = f"{ratio:.3f}"
         if self._last_texts.get("progress") != key:
             self._last_texts["progress"] = key
             self.progress.set(ratio)
             goal_text = f"meta {self._goal_seconds / 3600:g} h"
-            self.goal_label.configure(text=f"✓ {goal_text}" if ratio >= 1 else goal_text)
+            if not self._goal_seconds:
+                goal_text = "descanso · sin meta"
+            elif ratio >= 1:
+                goal_text = f"✓ {goal_text}"
+            self.goal_label.configure(text=goal_text)
         if self.monitor.running:
             classification, keyword = self.monitor.current
             labels = {PRODUCTIVE: "productivo", DISTRACTION: "distracción"}
