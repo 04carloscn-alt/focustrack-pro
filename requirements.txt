@@ -1,0 +1,3 @@
+# Dependencias directas (versiones fijadas). Probado con Python 3.14 en Windows 11.
+customtkinter==6.0.0
+matplotlib==3.11.2

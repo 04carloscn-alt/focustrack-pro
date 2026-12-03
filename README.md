@@ -1,0 +1,96 @@
+# FocusTrack Pro
+
+Registrador de estados de escritorio, inspirado en los paneles de agente de un *call center*. Un widget pequeño y siempre visible te deja cambiar de estado con un clic (Estudio, Tesis, Comida, Ocio…). Cuenta tus horas netas contra una meta diaria (5 h por defecto) y guarda cada transición en SQLite para que puedas analizarla después.
+
+- **Widget always-on-top** con modo compacto/expandido, cronómetro de sesión, acumulado neto y barra de progreso.
+- **Persistencia inmediata** en SQLite (WAL) y **recuperación ante cierres inesperados**: al reabrir te pregunta si el tiempo perdido fue *Dormir*, *Ocio*, si seguiste en el mismo estado o si lo dejas sin registrar.
+- **Correcciones manuales**: "olvidé cambiar a Comida hace 20 min", insertar bloques pasados, editar y borrar. Los solapamientos se recortan solos.
+- **Dashboard** con línea de tiempo de 24 h, vista de 7 días, horas netas frente a la meta y KPIs (eficiencia, Deep Work).
+- **Exportación CSV** lista para Pandas, Power BI o Tableau.
+- **Monitor de ventana activa** (opcional, Fase 2) que clasifica la ventana en primer plano como productiva o de distracción.
+
+## Instalación
+
+```bash
+git clone <tu-repo> focustrack-pro && cd focustrack-pro
+python -m venv .venv
+# Windows
+.venv\Scripts\activate
+# Linux / Ubuntu
+source .venv/bin/activate
+pip install -r requirements.txt
+python main.py
+```
+
+En Ubuntu, Tkinter viene en un paquete aparte: `sudo apt install python3-tk`. Para el monitor de ventanas hace falta además `sudo apt install xdotool`, y solo funciona en sesiones X11.
+
+## Uso
+
+| Acción | Cómo |
+|---|---|
+| Cambiar de estado | Clic en el botón del estado. El anterior se cierra solo. |
+| Modo compacto / expandido | Botón ▴ / ▾ de la cabecera. |
+| Añadir una nota al bloque | Escríbela en "Nota para el próximo bloque" antes de cambiar de estado. |
+| Olvidé cambiar hace X min | **Corregir…**: elige el estado y escribe `20` (minutos) o `14:35`. |
+| Insertar, editar o borrar bloques | **Registros**: navega por días con ◀ ▶. |
+| Cambiar la meta diaria | **Meta…**: aplica desde hoy en adelante y los días pasados conservan la suya. |
+| Ver timeline y KPIs | **Dashboard**. |
+| Exportar | **Exportar CSV** (widget o dashboard). |
+| Pausar el registro | **Detener**: cierra el estado sin abrir otro. |
+
+### Línea de comandos
+
+```bash
+python analytics.py                                  # KPIs en consola + dashboard interactivo
+python analytics.py --date 2026-03-10 --png dia.png  # guarda el dashboard
+python analytics.py --csv export.csv                 # exporta todos los bloques
+```
+
+### Análisis en Pandas
+
+```python
+import pandas as pd
+df = pd.read_csv("export.csv", parse_dates=["start_time", "end_time"])
+df.groupby(["date", "state_code"])["duration_hours"].sum().unstack(fill_value=0)
+```
+
+`date` y `duration_*` se refieren al bloque completo según su hora de inicio. Un bloque de *Dormir* que cruza la medianoche aparece entero en el día en que empezó. Los KPIs de la app, en cambio, sí lo recortan a 00:00–24:00.
+
+## Arquitectura
+
+```
+main.py              UI (CustomTkinter): widget, diálogos, registros y dashboard embebido
+states.py            Catálogo de estados, categorías y colores (fuente única de verdad)
+database.py          SQLite: CRUD, no-superposición, recuperación ante fallos y KPIs
+analytics.py         Gráficas Matplotlib, exportación CSV y CLI
+activity_monitor.py  Hilo daemon opcional de ventana activa (Fase 2)
+tests/               Pruebas unitarias de la capa de datos
+```
+
+### Modelo de datos
+
+`state_logs` y `daily_goals` siguen el esquema de la especificación. Además hay dos tablas auxiliares:
+
+- `app_meta`: guarda el latido (*heartbeat*) cada 30 s, la hora del último apagado ordenado y la preferencia del monitor. Gracias al latido, tras un apagado brusco se pierden como mucho 30 s.
+- `window_activity`: segundos acumulados por día, clasificación y palabra clave del monitor.
+
+La base de datos `timetracker.db` se crea junto al código. Para usar otra ruta, define `FOCUSTRACK_DB=/ruta/a/otra.db`.
+
+### Reglas de negocio
+
+- **Un solo bloque activo** (`end_time IS NULL`) en todo momento.
+- **Sin solapamientos**: insertar o editar un bloque recorta, divide o elimina lo que haya debajo. Si insertas un bloque pasado en medio del estado activo, este se divide y sigue en curso después.
+- **Horas netas** = `STUDY_DEV` + `THESIS`, recortadas al día. Los bloques que cruzan la medianoche se reparten entre ambos días.
+- **Eficiencia** = horas netas / horas despierto × 100. "Despierto" es todo el tiempo registrado menos `SLEEP`.
+- **Bloque de Deep Work**: secuencia continua de estados netos (Estudio y Tesis pueden alternarse) que se corta al cambiar a cualquier otro estado o tras un hueco sin registrar de más de 60 s.
+- **Monitor de ventanas**: solo mira la ventana en primer plano. YouTube sonando de fondo mientras trabajas en VS Code cuenta como productivo.
+
+### Rendimiento
+
+El reloj de la UI se actualiza una vez por segundo y solo redibuja las etiquetas cuyo texto cambió. El acumulado neto se calcula en memoria y solo se resincroniza con la base de datos al cambiar de estado, cada 5 minutos o al pasar la medianoche. Matplotlib se importa únicamente al abrir el dashboard, para que el widget arranque ligero.
+
+## Pruebas
+
+```bash
+python -m unittest discover tests
+```
