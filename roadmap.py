@@ -16,13 +16,18 @@ Formato::
 
     - [ ] Una tarea
     - [x] Una tarea terminada
-    - [ ] Tarea de tesis #tesis      (▶ la cronometra como THESIS)
+    - [ ] Tarea de tesis #tesis      (▶ la cronometra como Tesis)
+    - [ ] Clase de inglés #escuela   (▶ como Escuela; también #hogar, #ejercicio)
 
     ### Pausa
     > Fechas: 2026-12-24 → 2027-01-07 · Descanso
 
 * ``Meta: N h/día`` fija la meta diaria de esos días (``Descanso`` = 0 h).
 * Cualquier otra línea de texto dentro de una semana se muestra como nota.
+
+Meta vinculada: al pulsar ▶ en una tarea, esa tarea queda vinculada a su
+estado (p. ej. Estudio / Dev). Desde entonces, cada vez que se elige ese estado
+en el widget, el tiempo se anota en la tarea, hasta completarla o desvincularla.
 """
 
 from __future__ import annotations
@@ -39,7 +44,15 @@ from typing import Optional
 PROJECT_DIR = Path(__file__).resolve().parent
 EXAMPLE_PATH = PROJECT_DIR / "roadmap.example.md"
 TASK_NOTE_PREFIX = "Roadmap · "
-THESIS_TAG = "#tesis"
+#: Etiqueta de la tarea → estado con el que se cronometra (por defecto Estudio / Dev).
+TAG_STATES: dict[str, str] = {
+    "#tesis": "THESIS",
+    "#escuela": "SCHOOL",
+    "#hogar": "HOUSEHOLD",
+    "#ejercicio": "EXERCISE",
+}
+DEFAULT_TASK_STATE = "STUDY_DEV"
+FOCUS_META_PREFIX = "roadmap_focus:"
 
 _TASK_RE = re.compile(r"^(\s*[-*+]\s+\[)([ xX])(\]\s+)(.+?)\s*$")
 _DATES_RE = re.compile(
@@ -89,8 +102,8 @@ class Task:
 
     @property
     def state_code(self) -> str:
-        """Estado que se cronometra con ▶ (``THESIS`` si lleva ``#tesis``)."""
-        return "THESIS" if THESIS_TAG in self.tags else "STUDY_DEV"
+        """Estado que se cronometra con ▶ según sus etiquetas (ver :data:`TAG_STATES`)."""
+        return next((TAG_STATES[t] for t in self.tags if t in TAG_STATES), DEFAULT_TASK_STATE)
 
     @property
     def note(self) -> str:
@@ -176,6 +189,10 @@ class Roadmap:
         """Fracción global de tareas completadas."""
         tasks = self.tasks
         return self.done_count / len(tasks) if tasks else 0.0
+
+    def find_task(self, title: str) -> Optional[Task]:
+        """Busca una tarea por su título limpio."""
+        return next((t for t in self.tasks if t.title == title), None)
 
     def week_for(self, day: date) -> Optional[Week]:
         """La semana que contiene ``day``, si existe."""
@@ -287,3 +304,35 @@ def sync_goals(roadmap: Roadmap, db) -> bool:  # db: database.Database (evita im
             db.set_goal(week.end + timedelta(days=1), int(previous))
     db.set_meta("roadmap_goals_sig", key)
     return True
+
+
+# ------------------------------------------------------------ metas vinculadas
+def get_focus_title(db, state_code: str) -> Optional[str]:
+    """Título de la tarea vinculada a ``state_code`` (o ``None``)."""
+    return db.get_meta(FOCUS_META_PREFIX + state_code) or None
+
+
+def set_focus(db, state_code: str, task: Optional[Task]) -> None:
+    """Vincula ``task`` a ``state_code``; ``None`` desvincula."""
+    db.set_meta(FOCUS_META_PREFIX + state_code, task.title if task else "")
+
+
+def resolve_focus(roadmap: Roadmap, db, state_code: str) -> Optional[Task]:
+    """Tarea vinculada a ``state_code`` si sigue pendiente.
+
+    Si la tarea ya se completó o desapareció del roadmap, el vínculo se borra
+    (se desactiva solo al completar la meta).
+    """
+    title = get_focus_title(db, state_code)
+    if not title:
+        return None
+    task = roadmap.find_task(title)
+    if task is None or task.done:
+        set_focus(db, state_code, None)
+        return None
+    return task
+
+
+def is_focused(db, task: Task) -> bool:
+    """``True`` si ``task`` es la tarea vinculada de su estado."""
+    return get_focus_title(db, task.state_code) == task.title

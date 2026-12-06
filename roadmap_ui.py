@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING, Optional
 
 import customtkinter as ctk
 
-from roadmap import (TASK_NOTE_PREFIX, Roadmap, Task, Week, ensure_roadmap, load_roadmap,
-                     set_task_done)
+from roadmap import (TASK_NOTE_PREFIX, Roadmap, Task, Week, ensure_roadmap, is_focused,
+                     load_roadmap, set_focus, set_task_done)
 from states import get_state
 
 if TYPE_CHECKING:
@@ -67,6 +67,7 @@ class RoadmapWindow(ctk.CTkToplevel):
         self._refreshes = 0
         self._task_vars: dict[int, ctk.BooleanVar] = {}
         self._task_time_labels: dict[int, ctk.CTkLabel] = {}
+        self._task_buttons: dict[int, ctk.CTkButton] = {}
         self._week_widgets: list[tuple[ctk.CTkLabel, ctk.CTkProgressBar, ctk.CTkLabel]] = []
 
         self.title("FocusTrack Pro · Roadmap")
@@ -108,6 +109,7 @@ class RoadmapWindow(ctk.CTkToplevel):
             child.destroy()
         self._task_vars.clear()
         self._task_time_labels.clear()
+        self._task_buttons.clear()
         self._week_widgets.clear()
         if self.roadmap is None or not self.roadmap.weeks:
             ctk.CTkLabel(self.listing, text=f"No hay semanas en\n{self.path}\n\nUsa 'Editar .md' para crearlas.",
@@ -165,15 +167,18 @@ class RoadmapWindow(ctk.CTkToplevel):
             ctk.CTkCheckBox(row, text=task.title, variable=var, checkbox_width=18, checkbox_height=18,
                             command=lambda t=task: self._toggle(t)).pack(side="left", padx=4, pady=2)
             state = get_state(task.state_code)
-            ctk.CTkButton(row, text="▶", width=28, height=24, fg_color=state.color,
-                          hover_color=state.color, text_color="#111111",
-                          command=lambda t=task: self._start(t)).pack(side="right", padx=4)
+            button = ctk.CTkButton(row, text="▶", width=28, height=24, fg_color=state.color,
+                                   hover_color=state.color, text_color="#111111", border_color="#FFFFFF",
+                                   command=lambda t=task: self._start(t))
+            button.pack(side="right", padx=4)
+            self._task_buttons[task.line_no] = button
             seconds = task_seconds.get(task.note, 0)
             time_label = ctk.CTkLabel(row, text=format_hm(seconds) if seconds else "", text_color=MUTED, width=60)
             time_label.pack(side="right")
             self._task_time_labels[task.line_no] = time_label
         ctk.CTkFrame(card, height=4, fg_color="transparent").pack(fill="x", padx=6, pady=(0, 4))
         self._update_week(index)
+        self._update_task_buttons()
         return card
 
     # ------------------------------------------------------------ refresco
@@ -221,6 +226,18 @@ class RoadmapWindow(ctk.CTkToplevel):
             nxt = f" Siguiente: {pending[0]}" if pending else " ¡Semana completa!"
             self.current_label.configure(text=f"Ahora: {current.title}.{nxt}")
 
+    def _update_task_buttons(self) -> None:
+        """▶ = vincular y arrancar · ■ = tarea vinculada (clic para desvincular)."""
+        if self.roadmap is None:
+            return
+        for task in self.roadmap.tasks:
+            button = self._task_buttons.get(task.line_no)
+            if button is None:
+                continue
+            linked = not task.done and is_focused(self.app.db, task)
+            button.configure(text="■" if linked else "▶", border_width=2 if linked else 0,
+                             state="disabled" if task.done else "normal")
+
     def _refresh_times(self) -> None:
         if self.roadmap is None:
             return
@@ -262,6 +279,13 @@ class RoadmapWindow(ctk.CTkToplevel):
             self.rebuild()
             return
         self._mtime = self.path.stat().st_mtime
+        if done and is_focused(self.app.db, task):
+            set_focus(self.app.db, task.state_code, None)  # meta completada: se desvincula
+            active = self.app.db.get_active()
+            if active and active.notes == task.note:
+                # El tiempo desde ahora ya no es de la tarea terminada.
+                self.app.db.start_state(active.state_code)
+        self._update_task_buttons()
         for index, week in enumerate(self.roadmap.weeks):
             if any(t.line_no == task.line_no for t in week.tasks):
                 self._update_week(index)
@@ -269,7 +293,17 @@ class RoadmapWindow(ctk.CTkToplevel):
         self.app.refresh_all()
 
     def _start(self, task: Task) -> None:
-        """Arranca el cronómetro en esta tarea (la nota enlaza el tiempo)."""
-        self.app.db.start_state(task.state_code, notes=task.note)
+        """▶ vincula la tarea a su estado y arranca el cronómetro; ■ la desvincula.
+
+        Mientras esté vinculada, cada vez que se elija ese estado en el widget
+        el tiempo se anota en esta tarea, hasta completarla o desvincularla.
+        """
+        db = self.app.db
+        if is_focused(db, task):
+            set_focus(db, task.state_code, None)
+        else:
+            set_focus(db, task.state_code, task)
+            db.start_state(task.state_code, notes=task.note)
+        self._update_task_buttons()
         self.app.refresh_all()
         self._refresh_times()

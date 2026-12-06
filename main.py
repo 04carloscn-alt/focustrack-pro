@@ -571,6 +571,11 @@ class FocusTrackApp(ctk.CTk):
         if self.active and self.active.state_code == code:
             return
         note = self.note_entry.get().strip() or None
+        if note is None:
+            # Meta del roadmap vinculada a este estado (▶ en la ventana Roadmap).
+            roadmap = self._load_roadmap()
+            task = roadmap_mod.resolve_focus(roadmap, self.db, code) if roadmap else None
+            note = task.note if task else None
         self.db.start_state(code, notes=note)
         self.note_entry.delete(0, "end")
         self.focus()
@@ -635,8 +640,8 @@ class FocusTrackApp(ctk.CTk):
         else:
             bring_to_front(self._roadmap_win)
 
-    def _refresh_roadmap(self) -> None:
-        """Relee ``roadmap.md`` si cambió, sincroniza metas y actualiza la línea del widget."""
+    def _load_roadmap(self) -> Optional[roadmap_mod.Roadmap]:
+        """Devuelve el roadmap, releyéndolo y sincronizando metas si cambió en disco."""
         path = roadmap_mod.default_roadmap_path()
         mtime = path.stat().st_mtime if path.exists() else 0.0
         if mtime != self._roadmap_mtime:
@@ -647,17 +652,37 @@ class FocusTrackApp(ctk.CTk):
                 self._roadmap = None
             if self._roadmap is not None:
                 roadmap_mod.sync_goals(self._roadmap, self.db)
-        week = self._roadmap.week_for(self._today) if self._roadmap else None
+        return self._roadmap
+
+    def _refresh_roadmap(self) -> None:
+        """Actualiza la línea del roadmap y las marcas 🎯 de los estados con meta vinculada."""
+        roadmap = self._load_roadmap()
+        linked: set[str] = set()
+        if roadmap is not None:
+            linked = {c for c in self.state_buttons if roadmap_mod.resolve_focus(roadmap, self.db, c)}
+        for code, button in self.state_buttons.items():
+            label = get_state(code).label
+            button.configure(text=f"{label} 🎯" if code in linked else label)
+
+        def short(text: str, limit: int = 40) -> str:
+            return text if len(text) <= limit else text[:limit - 1] + "…"
+
+        active_task = None
+        if self.active and self.active.notes and self.active.notes.startswith(roadmap_mod.TASK_NOTE_PREFIX):
+            active_task = self.active.notes[len(roadmap_mod.TASK_NOTE_PREFIX):]
+        week = roadmap.week_for(self._today) if roadmap else None
         if week is None:
-            text = "Roadmap: abre 'Roadmap' para definir tus objetivos" if self._roadmap is None else ""
+            text = "Roadmap: abre 'Roadmap' para definir tus objetivos" if roadmap is None else ""
         elif week.is_rest:
             text = f"🎄 {week.title} · sin meta, descansa"
         else:
             pending = next((t.title for t in week.tasks if not t.done), None)
             short_title = week.title.split(":", 1)[0]
             text = f"{short_title} · {week.done_count}/{len(week.tasks)} tareas ✓"
-            if pending:
-                text += f"\n→ {pending if len(pending) <= 42 else pending[:41] + '…'}"
+            if pending and not active_task:
+                text += f"\n→ {short(pending)}"
+        if active_task:
+            text = f"{text}\n🎯 {short(active_task)}".strip()
         if text:
             self.roadmap_label.configure(text=text)
             if not self.roadmap_label.winfo_manager():

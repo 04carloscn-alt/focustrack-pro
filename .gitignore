@@ -5,3 +5,4 @@ timetracker.db
 timetracker.db-*
 *.csv
 roadmap.md
+backups/

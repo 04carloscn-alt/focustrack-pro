@@ -11,8 +11,12 @@
                  → fechas del periodo y meta diaria de horas netas para esos días.
                    Escribe `Descanso` en lugar de la meta para un periodo sin meta (0 h).
   - `- [ ] tarea` / `- [x] tarea` → checklist. La app marca las casillas aquí mismo.
-  - `#tesis` al final de una tarea → el botón ▶ la cronometra como "Tesis"
-                 (si no, como "Estudio / Dev").
+  - Etiqueta al final de una tarea → con qué estado se cronometra:
+                 `#tesis` Tesis · `#escuela` Escuela · `#hogar` Hogar · `#ejercicio` Ejercicio
+                 (sin etiqueta: "Estudio / Dev").
+  - ▶ vincula la tarea a su estado: desde entonces, cada vez que eliges ese
+    estado en el widget, el tiempo cuenta para la tarea, hasta que la marcas
+    como completada (o pulsas ■ para desvincularla).
   - Cualquier otra línea dentro de una semana se muestra como nota.
 
   `roadmap.md` está en .gitignore: tu roadmap personal no se sube al repositorio.
@@ -62,3 +66,4 @@ Sin culpa y sin estudio obligatorio: recarga energía.
 - [ ] Actualizar CV, LinkedIn y repositorios fijados en GitHub
 - [ ] Practicar SQL y Python en HackerRank o LeetCode
 - [ ] Postular a 10 vacantes
+- [ ] Clases de inglés del sábado #escuela

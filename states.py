@@ -13,12 +13,14 @@ from dataclasses import dataclass
 # --- Categorías -----------------------------------------------------------
 NET_WORK = "NET_WORK"  # Cuenta para la meta diaria
 HEALTH = "HEALTH"
+DUTIES = "DUTIES"  # Escuela y hogar: obligaciones que no cuentan como horas netas
 BREAK = "BREAK"
 REST = "REST"
 
 CATEGORY_LABELS: dict[str, str] = {
     NET_WORK: "Trabajo Neto",
     HEALTH: "Bienestar y Salud",
+    DUTIES: "Escuela y Hogar",
     BREAK: "Pausas",
     REST: "Inactividad / Descanso",
 }
@@ -54,6 +56,8 @@ STATES: tuple[State, ...] = (
     State("STUDY_DEV", "Estudio / Dev", "Aprendizaje / Código / Proyectos", NET_WORK, "#2ECC71"),
     State("THESIS", "Tesis", "Tesis de Física", NET_WORK, "#3498DB"),
     State("EXERCISE", "Ejercicio", "Ejercicio / Caminata / Pesas", HEALTH, "#E67E22"),
+    State("SCHOOL", "Escuela", "Escuela / Asesoría / Clases", DUTIES, "#EC407A"),
+    State("HOUSEHOLD", "Hogar", "Tareas domésticas / Mandados", DUTIES, "#A1887F"),
     State("BIO_BREAK", "Pausa", "Baño / Agua / Café", BREAK, "#95A5A6"),
     State("MEAL", "Comida", "Comida / Desayuno / Cena", BREAK, "#F1C40F"),
     State("IDLE_LEISURE", "Ocio", "Ocio / Tiempo Muerto", REST, "#E74C3C"),

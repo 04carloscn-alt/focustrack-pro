@@ -2,6 +2,7 @@
 
 Registrador de estados de escritorio, inspirado en los paneles de agente de un *call center*. Un widget pequeño y siempre visible te deja cambiar de estado con un clic (Estudio, Tesis, Comida, Ocio…). Cuenta tus horas netas contra una meta diaria (5 h por defecto) y guarda cada transición en SQLite para que puedas analizarla después.
 
+- **9 estados** en cinco categorías: Trabajo neto (Estudio / Dev, Tesis), Bienestar (Ejercicio), Escuela y Hogar (asesorías y clases; tareas domésticas y mandados), Pausas (Pausa, Comida) y Descanso (Ocio, Dormir). Solo Estudio / Dev y Tesis cuentan para la meta de horas netas.
 - **Widget always-on-top** con modo compacto/expandido, cronómetro de sesión, acumulado neto y barra de progreso.
 - **Persistencia inmediata** en SQLite (WAL) y **recuperación ante cierres inesperados**: al reabrir te pregunta si el tiempo perdido fue *Dormir*, *Ocio*, si seguiste en el mismo estado o si lo dejas sin registrar.
 - **Correcciones manuales**: "olvidé cambiar a Comida hace 20 min", insertar bloques pasados, editar y borrar. Los solapamientos se recortan solos.
@@ -28,7 +29,8 @@ FocusTrack Pro mide **cuánto** tiempo inviertes. El roadmap añade **en qué**:
 
 - **Tu roadmap es un archivo Markdown** (`roadmap.md`). Lo puedes editar en cualquier editor y GitHub lo muestra como checklist. La primera vez que pulsas **Roadmap**, la app copia la plantilla [`roadmap.example.md`](roadmap.example.md); edítala con tus propios objetivos. `roadmap.md` está en `.gitignore`, así que tu plan personal no se publica.
 - **Marcar una casilla** en la app reescribe solo ese `[ ]` → `[x]` en el archivo. Si editas el archivo por fuera, la ventana se recarga sola.
-- **▶ en una tarea** arranca el cronómetro con esa tarea como nota (`Roadmap · <tarea>`). La ventana muestra después las horas invertidas por tarea y por semana. Las tareas con `#tesis` se cronometran como *Tesis*.
+- **▶ en una tarea la vincula a su estado** y arranca el cronómetro. Desde ese momento, cada vez que eliges ese estado en el widget (por ejemplo *Estudio / Dev*), el tiempo cuenta para esa tarea. El botón del estado muestra 🎯 y el widget indica la tarea en curso. El vínculo se desactiva solo al marcar la tarea como completada; también puedes quitarlo antes con **■**. Si escribes una nota manual antes de cambiar de estado, esa nota tiene prioridad para ese bloque.
+- **El estado depende de la etiqueta** de la tarea: `#tesis` → *Tesis*, `#escuela` → *Escuela*, `#hogar` → *Hogar*, `#ejercicio` → *Ejercicio*. Sin etiqueta, *Estudio / Dev*. La ventana muestra las horas invertidas por tarea y por semana.
 - **Metas por semana**: `Meta: 5 h/día` en una semana fija la meta diaria del widget para esos días. Un periodo marcado como `Descanso` tiene meta 0: el widget muestra "descanso" en vez de una barra sin completar.
 - **Ritmo**: la semana actual indica si vas *al día* o *atrasado*, comparando las tareas hechas con los días transcurridos.
 - **En el widget**: debajo de la barra de progreso aparece la semana actual y la siguiente tarea pendiente. Un clic abre el roadmap.

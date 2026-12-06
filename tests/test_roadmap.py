@@ -105,6 +105,28 @@ class RoadmapTests(unittest.TestCase):
             self.assertEqual(db.get_goal(date(2026, 12, 20)), int(4.5 * 3600))
             self.assertEqual(db.get_goal(date(2026, 12, 23)), 3 * 3600)
 
+    def test_tags_choose_state(self) -> None:
+        make = lambda text: roadmap.Task(0, text, False)  # noqa: E731
+        self.assertEqual(make("SQL JOINs").state_code, "STUDY_DEV")
+        self.assertEqual(make("Capítulo 2 #tesis").state_code, "THESIS")
+        self.assertEqual(make("Meet con mi asesora #escuela").state_code, "SCHOOL")
+        self.assertEqual(make("Ir al mandado #hogar").state_code, "HOUSEHOLD")
+        self.assertEqual(make("Ir al mandado #hogar").title, "Ir al mandado")
+
+    def test_focus_link_until_done(self) -> None:
+        db = Database(":memory:")
+        self.addCleanup(db.close)
+        rm = roadmap.load_roadmap(self.path)
+        assert rm is not None
+        joins = rm.weeks[0].tasks[0]
+        roadmap.set_focus(db, joins.state_code, joins)
+        self.assertTrue(roadmap.is_focused(db, joins))
+        self.assertIs(roadmap.resolve_focus(rm, db, "STUDY_DEV"), joins)
+        self.assertIsNone(roadmap.resolve_focus(rm, db, "THESIS"))
+        rm = roadmap.set_task_done(rm, joins, True)
+        self.assertIsNone(roadmap.resolve_focus(rm, db, "STUDY_DEV"))
+        self.assertIsNone(roadmap.get_focus_title(db, "STUDY_DEV"))  # el vínculo se borró
+
     def test_seconds_by_note(self) -> None:
         clock = [datetime(2026, 12, 2, 9)]
         with mock.patch.object(database, "now", lambda: clock[0]):
